@@ -7,7 +7,8 @@ import {
   FiLogOut, 
   FiMenu, 
   FiX,
-  FiSearch
+  FiSearch,
+  FiFilter
 } from "react-icons/fi";
 import { useState } from "react";
 
@@ -25,6 +26,7 @@ export default function Navbar() {
 
   const navLinks = [
     { path: "/dashboard", label: "Dashboard", icon: FiHome },
+    { path: "/filtros", label: "Filtros", icon: FiFilter },
     { path: "/keywords", label: "Palavras-chave", icon: FiKey },
     { path: "/profile", label: "Perfil", icon: FiUser },
   ];

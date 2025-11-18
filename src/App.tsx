@@ -3,10 +3,10 @@ import { Routes, Route } from "react-router-dom";
 import Login from "./pages/login";
 import Dashboard from "./pages/dashboard";
 import Profile from "./pages/profile";
-import Keywords from "./pages/keywords"; 
+import Keywords from "./pages/keywords";
+import Filtros from "./pages/filtros";
 import PrivateRoute from "./components/privateroute";
-import Register from "./pages/register"; // 👈 novo import
-
+import Register from "./pages/register";
 
 function App() {
   return (
@@ -29,23 +29,23 @@ function App() {
         }
       />
       <Route
-  path="/keywords"
-  element={
-      <PrivateRoute>
-       <Keywords />
-     </PrivateRoute>
-           }
-    />
-          <Route
-  path="/register"
-  element={
-    
-      <Register />
-
-           }
-    />
+        path="/keywords"
+        element={
+          <PrivateRoute>
+            <Keywords />
+          </PrivateRoute>
+        }
+      />
+      <Route
+        path="/filtros"
+        element={
+          <PrivateRoute>
+            <Filtros />
+          </PrivateRoute>
+        }
+      />
+      <Route path="/register" element={<Register />} />
     </Routes>
-    
   );
 }
 

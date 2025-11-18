@@ -4,20 +4,30 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getMelhoresPropostas, executarScraper } from "../api/licitacoes";
 import { getMatches } from "../api/matches";
+import { 
+  favoritarLicitacao, 
+  desfavoritarLicitacao,
+  arquivarLicitacao,
+  desarquivarLicitacao,
+  ignorarLicitacao,
+  designorarLicitacao,
+  obterAcoesLicitacao,
+  listarArquivadas,
+  listarIgnoradas,
+  ActionsStatus
+} from "../api/actions";
 import Navbar from "../components/navbar";
 import { 
   FiSearch, 
-  FiFileText, 
   FiTarget, 
   FiRefreshCw, 
   FiExternalLink,
-  FiCalendar,
-  FiMapPin,
   FiTag,
-  FiTrendingUp,
-  FiAlertCircle,
   FiStar,
-  FiAward
+  FiAward,
+  FiHeart,
+  FiArchive,
+  FiX,
 } from "react-icons/fi";
 
 export default function Dashboard() {
@@ -27,6 +37,11 @@ export default function Dashboard() {
   const [refreshing, setRefreshing] = useState(false);
   const [totalPropostas, setTotalPropostas] = useState(0);
   const [totalMatches, setTotalMatches] = useState(0);
+  const [acoesStatus, setAcoesStatus] = useState<Record<number, ActionsStatus>>({});
+  const [loadingActions, setLoadingActions] = useState<Record<number, boolean>>({});
+  const [licitacoesArquivadas, setLicitacoesArquivadas] = useState<any[]>([]);
+  const [licitacoesIgnoradas, setLicitacoesIgnoradas] = useState<any[]>([]);
+  const [abaAtiva, setAbaAtiva] = useState<'todas' | 'favoritas' | 'arquivadas' | 'ignoradas'>('todas');
   const navigate = useNavigate();
 
   const fetchData = async (showRefreshing = false) => {
@@ -48,10 +63,32 @@ export default function Dashboard() {
       const propostas = propostasData?.propostas || propostasData || [];
       const matchesList = matchesData?.matches || matchesData || [];
       
+      console.log("Propostas recebidas:", propostas);
+      console.log("Matches recebidos (raw):", matchesList);
+      
+      // Verifica a estrutura dos matches
+      if (matchesList.length > 0) {
+        console.log("Primeiro match (exemplo):", matchesList[0]);
+        console.log("Estrutura do tender:", matchesList[0]?.tender);
+      }
+      
+      // Mantém a estrutura original dos matches (com tender dentro)
+      // Não precisa formatar, pois o backend já retorna no formato correto
       setMelhoresPropostas(propostas);
       setMatches(matchesList);
       setTotalPropostas(propostasData?.total || propostas.length);
       setTotalMatches(matchesData?.total || matchesList.length);
+      
+      // Carrega status de ações para todas as licitações principais primeiro
+      const todasLicitacoes = [
+        ...propostas, 
+        ...matchesList
+      ];
+      await carregarAcoesStatus(todasLicitacoes);
+      
+      // Carrega licitações arquivadas e ignoradas (que já carregam seus próprios status)
+      await carregarLicitacoesArquivadas(token);
+      await carregarLicitacoesIgnoradas(token);
     } catch (error: any) {
       console.error("Erro ao buscar dados:", error);
       if (error?.response?.status === 401) {
@@ -61,6 +98,195 @@ export default function Dashboard() {
       }
     } finally {
       setRefreshing(false);
+    }
+  };
+  
+  const carregarAcoesStatus = async (licitacoes: any[]) => {
+    const token = localStorage.getItem("token");
+    if (!token) return;
+    
+    const statusMap: Record<number, ActionsStatus> = {};
+    
+    for (const lic of licitacoes) {
+      const tenderId = lic.id || lic.tender?.id;
+      if (!tenderId) continue;
+      
+      try {
+        const status = await obterAcoesLicitacao(token, tenderId);
+        statusMap[tenderId] = status;
+      } catch (error) {
+        // Ignora erros individuais
+      }
+    }
+    
+    // Faz merge com o estado existente ao invés de sobrescrever
+    setAcoesStatus(prev => ({ ...prev, ...statusMap }));
+  };
+  
+  const carregarLicitacoesArquivadas = async (token: string) => {
+    try {
+      const data = await listarArquivadas(token, 100, 0);
+      // Garante que temos apenas arquivadas, formatadas corretamente
+      const arquivadas = (data.licitacoes || []).map((lic: any) => ({
+        id: lic.id,
+        titulo: lic.titulo || lic.title || "Sem título",
+        title: lic.titulo || lic.title || "Sem título",
+        objeto: lic.objeto || lic.body || "",
+        body: lic.objeto || lic.body || "",
+        link: lic.link,
+        orgao: lic.orgao,
+        modalidade: lic.modalidade,
+        valor_estimado: lic.valor_estimado,
+        cidade: lic.cidade,
+        estado: lic.estado,
+        situacao: lic.situacao
+      }));
+      setLicitacoesArquivadas(arquivadas);
+      // Carrega status das arquivadas também
+      if (arquivadas.length > 0) {
+        await carregarAcoesStatus(arquivadas);
+      }
+    } catch (error) {
+      console.error("Erro ao carregar arquivadas:", error);
+      setLicitacoesArquivadas([]);
+    }
+  };
+  
+  const carregarLicitacoesIgnoradas = async (token: string) => {
+    try {
+      const data = await listarIgnoradas(token, 100, 0);
+      // Garante que temos apenas ignoradas, formatadas corretamente
+      const ignoradas = (data.licitacoes || []).map((lic: any) => ({
+        id: lic.id,
+        titulo: lic.titulo || lic.title || "Sem título",
+        title: lic.titulo || lic.title || "Sem título",
+        objeto: lic.objeto || lic.body || "",
+        body: lic.objeto || lic.body || "",
+        link: lic.link,
+        orgao: lic.orgao,
+        modalidade: lic.modalidade,
+        valor_estimado: lic.valor_estimado,
+        cidade: lic.cidade,
+        estado: lic.estado,
+        situacao: lic.situacao
+      }));
+      setLicitacoesIgnoradas(ignoradas);
+      // Carrega status das ignoradas também
+      if (ignoradas.length > 0) {
+        await carregarAcoesStatus(ignoradas);
+      }
+    } catch (error) {
+      console.error("Erro ao carregar ignoradas:", error);
+      setLicitacoesIgnoradas([]);
+    }
+  };
+  
+  const handleAction = async (tenderId: number, action: 'favoritar' | 'arquivar' | 'ignorar', isActive: boolean) => {
+    const token = localStorage.getItem("token");
+    if (!token) return;
+    
+    setLoadingActions(prev => ({ ...prev, [tenderId]: true }));
+    
+    try {
+      if (action === 'favoritar') {
+        if (isActive) {
+          await desfavoritarLicitacao(token, tenderId);
+        } else {
+          await favoritarLicitacao(token, tenderId);
+        }
+        // Atualiza status local
+        const newStatus = await obterAcoesLicitacao(token, tenderId);
+        setAcoesStatus(prev => ({ ...prev, [tenderId]: newStatus }));
+      } else if (action === 'arquivar') {
+        if (isActive) {
+          await desarquivarLicitacao(token, tenderId);
+          // Remove da lista de arquivadas
+          setLicitacoesArquivadas(prev => prev.filter(l => l.id !== tenderId));
+        } else {
+          await arquivarLicitacao(token, tenderId);
+          // Remove das listas principais
+          setMelhoresPropostas(prev => prev.filter(l => l.id !== tenderId));
+          setMatches(prev => prev.filter(m => {
+            const matchId = m.tender?.id || m.id;
+            return matchId !== tenderId;
+          }));
+          // Recarrega arquivadas para ter a nova licitação na lista
+          await carregarLicitacoesArquivadas(token);
+        }
+        // Atualiza status local
+        const newStatus = await obterAcoesLicitacao(token, tenderId);
+        setAcoesStatus(prev => ({ ...prev, [tenderId]: newStatus }));
+      } else if (action === 'ignorar') {
+        if (isActive) {
+          await designorarLicitacao(token, tenderId);
+          // Remove da lista de ignoradas
+          setLicitacoesIgnoradas(prev => prev.filter(l => l.id !== tenderId));
+        } else {
+          await ignorarLicitacao(token, tenderId);
+          // Remove das listas principais
+          setMelhoresPropostas(prev => prev.filter(l => l.id !== tenderId));
+          setMatches(prev => prev.filter(m => {
+            const matchId = m.tender?.id || m.id;
+            return matchId !== tenderId;
+          }));
+          // Recarrega ignoradas para ter a nova licitação na lista (e remover a mais antiga se passar de 10)
+          await carregarLicitacoesIgnoradas(token);
+        }
+        // Atualiza status local
+        const newStatus = await obterAcoesLicitacao(token, tenderId);
+        setAcoesStatus(prev => ({ ...prev, [tenderId]: newStatus }));
+      }
+    } catch (error: any) {
+      console.error(`Erro ao ${action}:`, error);
+      alert(`Erro ao ${action} licitação. Tente novamente.`);
+    } finally {
+      setLoadingActions(prev => ({ ...prev, [tenderId]: false }));
+    }
+  };
+  
+  // Filtra licitações baseado na aba ativa e status
+  const licitacoesFiltradas = () => {
+    if (abaAtiva === 'arquivadas') {
+      // Retorna APENAS as arquivadas (sem misturar com outras)
+      // Garante que retorna apenas o array de arquivadas, sem nenhuma outra licitação
+      return licitacoesArquivadas || [];
+    } else if (abaAtiva === 'ignoradas') {
+      // Retorna APENAS as ignoradas (sem misturar com outras)
+      // Garante que retorna apenas o array de ignoradas, sem nenhuma outra licitação
+      return licitacoesIgnoradas || [];
+    } else if (abaAtiva === 'favoritas') {
+      // Filtra apenas favoritas das listas principais (não arquivadas nem ignoradas)
+      const todas = [...melhoresPropostas, ...matches.map(m => m.tender || m)];
+      const idsArquivadas = new Set(licitacoesArquivadas.map(l => l.id));
+      const idsIgnoradas = new Set(licitacoesIgnoradas.map(l => l.id));
+      
+      return todas.filter(item => {
+        const id = item.id || item.tender?.id;
+        if (!id) return false;
+        // Deve ser favorita E não estar nas listas de arquivadas/ignoradas
+        const status = acoesStatus[id];
+        return status?.favorited === true && 
+               !idsArquivadas.has(id) &&
+               !idsIgnoradas.has(id) &&
+               status?.archived !== true && 
+               status?.ignored !== true;
+      });
+    } else {
+      // 'todas' - remove arquivadas e ignoradas
+      const todas = [...melhoresPropostas, ...matches.map(m => m.tender || m)];
+      const idsArquivadas = new Set(licitacoesArquivadas.map(l => l.id));
+      const idsIgnoradas = new Set(licitacoesIgnoradas.map(l => l.id));
+      
+      return todas.filter(item => {
+        const id = item.id || item.tender?.id;
+        if (!id) return false;
+        // Não deve estar nas listas de arquivadas/ignoradas
+        const naoArquivada = !idsArquivadas.has(id);
+        const naoIgnorada = !idsIgnoradas.has(id);
+        const status = acoesStatus[id];
+        const statusOk = status?.archived !== true && status?.ignored !== true;
+        return naoArquivada && naoIgnorada && statusOk;
+      });
     }
   };
 
@@ -179,7 +405,56 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {/* Seção de Melhores Propostas */}
+          {/* Abas de navegação */}
+          <div className="mb-6 bg-white rounded-xl p-2 shadow-soft">
+            <div className="flex space-x-2">
+              <button
+                onClick={() => setAbaAtiva('todas')}
+                className={`flex-1 px-4 py-2 rounded-lg font-medium transition ${
+                  abaAtiva === 'todas'
+                    ? 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-md'
+                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                }`}
+              >
+                Todas
+              </button>
+              <button
+                onClick={() => setAbaAtiva('favoritas')}
+                className={`flex-1 px-4 py-2 rounded-lg font-medium transition ${
+                  abaAtiva === 'favoritas'
+                    ? 'bg-gradient-to-r from-red-500 to-pink-600 text-white shadow-md'
+                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                }`}
+              >
+                <FiHeart className="inline mr-2" />
+                Favoritas
+              </button>
+              <button
+                onClick={() => setAbaAtiva('arquivadas')}
+                className={`flex-1 px-4 py-2 rounded-lg font-medium transition ${
+                  abaAtiva === 'arquivadas'
+                    ? 'bg-gradient-to-r from-blue-500 to-cyan-600 text-white shadow-md'
+                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                }`}
+              >
+                <FiArchive className="inline mr-2" />
+                Arquivadas
+              </button>
+              <button
+                onClick={() => setAbaAtiva('ignoradas')}
+                className={`flex-1 px-4 py-2 rounded-lg font-medium transition ${
+                  abaAtiva === 'ignoradas'
+                    ? 'bg-gradient-to-r from-gray-500 to-gray-600 text-white shadow-md'
+                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                }`}
+              >
+                <FiX className="inline mr-2" />
+                Ignoradas
+              </button>
+            </div>
+          </div>
+
+          {/* Seção de Melhores Propostas / Lista Filtrada */}
           <div className="mb-8">
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center space-x-3">
@@ -187,42 +462,69 @@ export default function Dashboard() {
                   <FiStar className="text-yellow-600 text-xl" />
                 </div>
                 <div>
-                  <h2 className="text-2xl font-bold text-gray-900">Melhores Propostas</h2>
-                  <p className="text-sm text-gray-600">Licitações mais relevantes para o seu perfil (ordenadas por score)</p>
+                  <h2 className="text-2xl font-bold text-gray-900">
+                    {abaAtiva === 'favoritas' && 'Licitações Favoritas'}
+                    {abaAtiva === 'arquivadas' && 'Licitações Arquivadas'}
+                    {abaAtiva === 'ignoradas' && 'Licitações Ignoradas'}
+                    {abaAtiva === 'todas' && 'Melhores Propostas'}
+                  </h2>
+                  <p className="text-sm text-gray-600">
+                    {abaAtiva === 'favoritas' && 'Suas licitações favoritas'}
+                    {abaAtiva === 'arquivadas' && 'Licitações que você arquivou'}
+                    {abaAtiva === 'ignoradas' && 'Licitações que você ignorou'}
+                    {abaAtiva === 'todas' && 'Licitações mais relevantes para o seu perfil (ordenadas por score)'}
+                  </p>
                 </div>
               </div>
             </div>
 
-            {melhoresPropostas.length === 0 ? (
+            {licitacoesFiltradas().length === 0 ? (
               <div className="bg-white rounded-xl p-12 text-center shadow-soft">
                 <FiStar className="text-gray-400 text-5xl mx-auto mb-4" />
-                <p className="text-gray-600 text-lg mb-2">Nenhuma proposta recomendada</p>
-                <p className="text-gray-500 text-sm">Execute a busca para encontrar as melhores propostas para você</p>
+                <p className="text-gray-600 text-lg mb-2">
+                  {abaAtiva === 'favoritas' && 'Nenhuma licitação favoritada'}
+                  {abaAtiva === 'arquivadas' && 'Nenhuma licitação arquivada'}
+                  {abaAtiva === 'ignoradas' && 'Nenhuma licitação ignorada'}
+                  {abaAtiva === 'todas' && 'Nenhuma proposta recomendada'}
+                </p>
+                <p className="text-gray-500 text-sm">
+                  {abaAtiva === 'todas' && 'Execute a busca para encontrar as melhores propostas para você'}
+                  {abaAtiva !== 'todas' && 'Use os botões de ação nas licitações para organizá-las'}
+                </p>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {melhoresPropostas.map((item, index) => (
-                  <div
-                    key={item.id || index}
-                    className="bg-white rounded-xl p-6 shadow-soft card-hover border-l-4 border-yellow-500 relative"
-                  >
-                    {/* Badge de score */}
-                    <div className="absolute top-4 right-4">
-                      <div className="bg-gradient-to-br from-yellow-400 to-orange-500 text-white px-3 py-1 rounded-full text-xs font-bold flex items-center space-x-1">
-                        <FiStar className="text-xs" />
-                        <span>{item.score?.toFixed(0) || 0}</span>
+                {licitacoesFiltradas().map((item, index) => {
+                  const itemId = item.id || item.tender?.id || index;
+                  return (
+                    <div
+                      key={itemId}
+                      className={`bg-white rounded-xl p-6 shadow-soft card-hover border-l-4 relative ${
+                        abaAtiva === 'arquivadas' ? 'border-blue-500' :
+                        abaAtiva === 'ignoradas' ? 'border-gray-500' :
+                        abaAtiva === 'favoritas' ? 'border-red-500' :
+                        'border-yellow-500'
+                      }`}
+                    >
+                    {/* Badge de score (apenas se não for arquivada/ignorada) */}
+                    {abaAtiva === 'todas' && item.score && (
+                      <div className="absolute top-4 right-4">
+                        <div className="bg-gradient-to-br from-yellow-400 to-orange-500 text-white px-3 py-1 rounded-full text-xs font-bold flex items-center space-x-1">
+                          <FiStar className="text-xs" />
+                          <span>{item.score?.toFixed(0) || 0}</span>
+                        </div>
                       </div>
-                    </div>
+                    )}
 
                     <div className="flex items-start justify-between mb-4 pr-16">
                       <h3 className="text-lg font-bold text-gray-900 line-clamp-2 flex-1">
-                        {item.titulo || "Sem título"}
+                        {item.titulo || item.title || "Sem título"}
                       </h3>
                     </div>
                     
-                    {item.objeto && (
+                    {(item.objeto || item.body) && (
                       <p className="text-sm text-gray-600 mb-4 line-clamp-3">
-                        {item.objeto}
+                        {item.objeto || item.body}
                       </p>
                     )}
 
@@ -236,9 +538,52 @@ export default function Dashboard() {
                       </div>
                     )}
 
-                    {item.link && (
+                    {/* Botões de ação */}
+                    <div className="flex items-center space-x-2 mb-4">
+                      <button
+                        onClick={() => handleAction(itemId, 'favoritar', acoesStatus[itemId]?.favorited || false)}
+                        disabled={loadingActions[itemId]}
+                        className={`flex-1 flex items-center justify-center space-x-2 px-3 py-2 rounded-lg text-sm font-medium transition ${
+                          acoesStatus[itemId]?.favorited
+                            ? 'bg-red-100 text-red-600 hover:bg-red-200'
+                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                        }`}
+                        title={acoesStatus[itemId]?.favorited ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
+                      >
+                        <FiHeart className={acoesStatus[itemId]?.favorited ? 'fill-current' : ''} />
+                        <span>{acoesStatus[itemId]?.favorited ? 'Favorito' : 'Favoritar'}</span>
+                      </button>
+                      <button
+                        onClick={() => handleAction(itemId, 'arquivar', acoesStatus[itemId]?.archived || false)}
+                        disabled={loadingActions[itemId]}
+                        className={`flex-1 flex items-center justify-center space-x-2 px-3 py-2 rounded-lg text-sm font-medium transition ${
+                          acoesStatus[itemId]?.archived
+                            ? 'bg-blue-100 text-blue-600 hover:bg-blue-200'
+                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                        }`}
+                        title={acoesStatus[itemId]?.archived ? 'Desarquivar' : 'Arquivar'}
+                      >
+                        <FiArchive className={acoesStatus[itemId]?.archived ? 'fill-current' : ''} />
+                        <span>{acoesStatus[itemId]?.archived ? 'Arquivado' : 'Arquivar'}</span>
+                      </button>
+                      <button
+                        onClick={() => handleAction(itemId, 'ignorar', acoesStatus[itemId]?.ignored || false)}
+                        disabled={loadingActions[itemId]}
+                        className={`flex-1 flex items-center justify-center space-x-2 px-3 py-2 rounded-lg text-sm font-medium transition ${
+                          acoesStatus[itemId]?.ignored
+                            ? 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                        }`}
+                        title={acoesStatus[itemId]?.ignored ? 'Parar de ignorar' : 'Ignorar'}
+                      >
+                        <FiX className={acoesStatus[itemId]?.ignored ? 'fill-current' : ''} />
+                        <span>{acoesStatus[itemId]?.ignored ? 'Ignorado' : 'Ignorar'}</span>
+                      </button>
+                    </div>
+
+                    {(item.link || item.tender?.link) && (
                       <a
-                        href={item.link}
+                        href={item.link || item.tender?.link}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center space-x-2 w-full justify-center px-4 py-2 bg-gradient-to-r from-yellow-500 to-orange-500 text-white rounded-lg hover:shadow-strong transition font-medium text-sm"
@@ -247,74 +592,125 @@ export default function Dashboard() {
                         <FiExternalLink />
                       </a>
                     )}
-                  </div>
-                ))}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
 
-          {/* Seção de Correspondências */}
-          <div>
-            <div className="flex items-center justify-between mb-6">
-              <div className="flex items-center space-x-3">
-                <div className="bg-green-100 p-2 rounded-lg">
-                  <FiTarget className="text-green-600 text-xl" />
-                </div>
-                <div>
-                  <h2 className="text-2xl font-bold text-gray-900">Correspondências com Palavras-chave</h2>
-                  <p className="text-sm text-gray-600">Licitações que correspondem às suas palavras-chave</p>
+          {/* Seção de Correspondências (apenas na aba "todas") */}
+          {abaAtiva === 'todas' && (
+            <div>
+              <div className="flex items-center justify-between mb-6">
+                <div className="flex items-center space-x-3">
+                  <div className="bg-green-100 p-2 rounded-lg">
+                    <FiTarget className="text-green-600 text-xl" />
+                  </div>
+                  <div>
+                    <h2 className="text-2xl font-bold text-gray-900">Correspondências com Palavras-chave</h2>
+                    <p className="text-sm text-gray-600">Licitações que correspondem às suas palavras-chave</p>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {matches.length === 0 ? (
-              <div className="bg-white rounded-xl p-12 text-center shadow-soft">
-                <FiTarget className="text-gray-400 text-5xl mx-auto mb-4" />
-                <p className="text-gray-600 text-lg mb-2">Nenhuma correspondência encontrada</p>
-                <p className="text-gray-500 text-sm">Adicione palavras-chave para receber correspondências</p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {matches.map((item) => (
-                  <div
-                    key={item.match_id}
-                    className="bg-white rounded-xl p-6 shadow-soft card-hover border-l-4 border-green-500"
-                  >
-                    <div className="flex items-start justify-between mb-4">
-                      <h3 className="text-lg font-bold text-gray-900 line-clamp-2 flex-1">
-                        {item.tender?.title || "Sem título"}
-                      </h3>
-                    </div>
+              {matches.length === 0 ? (
+                <div className="bg-white rounded-xl p-12 text-center shadow-soft">
+                  <FiTarget className="text-gray-400 text-5xl mx-auto mb-4" />
+                  <p className="text-gray-600 text-lg mb-2">Nenhuma correspondência encontrada</p>
+                  <p className="text-gray-500 text-sm">Adicione palavras-chave para receber correspondências</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {matches.map((item: any, index: number) => {
+                    // Garante que temos os dados do tender
+                    const tender = item.tender || item;
+                    const matchId = item.match_id || item.id || index;
                     
-                    {item.tender?.body && (
-                      <p className="text-sm text-gray-600 mb-4 line-clamp-3">
-                        {item.tender.body}
-                      </p>
-                    )}
-
-                    <div className="flex items-center space-x-2 mb-4">
-                      <FiTag className="text-indigo-500" />
-                      <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-indigo-100 text-indigo-700">
-                        {item.keyword}
-                      </span>
-                    </div>
-
-                    {item.tender?.link && (
-                      <a
-                        href={item.tender.link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center space-x-2 w-full justify-center px-4 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-lg hover:shadow-strong transition font-medium text-sm"
+                    return (
+                      <div
+                        key={matchId}
+                        className="bg-white rounded-xl p-6 shadow-soft card-hover border-l-4 border-green-500"
                       >
-                        <span>Ver edital completo</span>
-                        <FiExternalLink />
-                      </a>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+                        <div className="flex items-start justify-between mb-4">
+                          <h3 className="text-lg font-bold text-gray-900 line-clamp-2 flex-1">
+                            {tender.title || tender.titulo || "Sem título"}
+                          </h3>
+                        </div>
+                        
+                        {(tender.body || tender.objeto) && (
+                          <p className="text-sm text-gray-600 mb-4 line-clamp-3">
+                            {tender.body || tender.objeto}
+                          </p>
+                        )}
+
+                        {item.keyword && (
+                          <div className="flex items-center space-x-2 mb-4">
+                            <FiTag className="text-indigo-500" />
+                            <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-indigo-100 text-indigo-700">
+                              {item.keyword}
+                            </span>
+                          </div>
+                        )}
+
+                        {/* Botões de ação */}
+                        <div className="flex items-center space-x-2 mb-4">
+                          <button
+                            onClick={() => handleAction(tender.id || matchId, 'favoritar', acoesStatus[tender.id || matchId]?.favorited || false)}
+                            disabled={loadingActions[tender.id || matchId]}
+                            className={`flex-1 flex items-center justify-center space-x-2 px-3 py-2 rounded-lg text-sm font-medium transition ${
+                              acoesStatus[tender.id || matchId]?.favorited
+                                ? 'bg-red-100 text-red-600 hover:bg-red-200'
+                                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                            }`}
+                          >
+                            <FiHeart className={acoesStatus[tender.id || matchId]?.favorited ? 'fill-current' : ''} />
+                            <span>{acoesStatus[tender.id || matchId]?.favorited ? 'Favorito' : 'Favoritar'}</span>
+                          </button>
+                          <button
+                            onClick={() => handleAction(tender.id || matchId, 'arquivar', acoesStatus[tender.id || matchId]?.archived || false)}
+                            disabled={loadingActions[tender.id || matchId]}
+                            className={`flex-1 flex items-center justify-center space-x-2 px-3 py-2 rounded-lg text-sm font-medium transition ${
+                              acoesStatus[tender.id || matchId]?.archived
+                                ? 'bg-blue-100 text-blue-600 hover:bg-blue-200'
+                                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                            }`}
+                          >
+                            <FiArchive className={acoesStatus[tender.id || matchId]?.archived ? 'fill-current' : ''} />
+                            <span>{acoesStatus[tender.id || matchId]?.archived ? 'Arquivado' : 'Arquivar'}</span>
+                          </button>
+                          <button
+                            onClick={() => handleAction(tender.id || matchId, 'ignorar', acoesStatus[tender.id || matchId]?.ignored || false)}
+                            disabled={loadingActions[tender.id || matchId]}
+                            className={`flex-1 flex items-center justify-center space-x-2 px-3 py-2 rounded-lg text-sm font-medium transition ${
+                              acoesStatus[tender.id || matchId]?.ignored
+                                ? 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                            }`}
+                          >
+                            <FiX className={acoesStatus[tender.id || matchId]?.ignored ? 'fill-current' : ''} />
+                            <span>{acoesStatus[tender.id || matchId]?.ignored ? 'Ignorado' : 'Ignorar'}</span>
+                          </button>
+                        </div>
+
+                        {(tender.link || item.link) && (
+                          <a
+                            href={tender.link || item.link}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center space-x-2 w-full justify-center px-4 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-lg hover:shadow-strong transition font-medium text-sm"
+                          >
+                            <span>Ver edital completo</span>
+                            <FiExternalLink />
+                          </a>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </>
