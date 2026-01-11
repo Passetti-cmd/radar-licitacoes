@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { buscarLicitacoesFiltradas, FiltrosLicitacoes, LicitacaoFiltrada } from "../api/filtros";
 import Navbar from "../components/navbar";
+import { useLanguage } from "../contexts/LanguageContext";
 import {
   FiFilter,
   FiSearch,
@@ -52,6 +53,7 @@ const TIPOS_EMPRESA = [
 
 export default function Filtros() {
   const navigate = useNavigate();
+  const { t } = useLanguage();
   const [loading, setLoading] = useState(false);
   const [licitacoes, setLicitacoes] = useState<LicitacaoFiltrada[]>([]);
   const [total, setTotal] = useState(0);
@@ -137,23 +139,23 @@ export default function Filtros() {
         <div className="mb-6">
           <h1 className="text-3xl font-bold text-gray-900 mb-2 flex items-center gap-2">
             <FiFilter className="text-indigo-600" />
-            Filtros Inteligentes
+            {t("filters.title")}
           </h1>
           <p className="text-gray-600">
-            Encontre as licitações perfeitas para sua empresa
+            {t("filters.subtitle")}
           </p>
         </div>
 
         {/* Painel de Filtros */}
         <div className="bg-white rounded-xl shadow-soft p-6 mb-6">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xl font-semibold text-gray-900">Filtros de Busca</h2>
+            <h2 className="text-xl font-semibold text-gray-900">{t("filters.title")}</h2>
             <button
               onClick={() => setMostrarFiltros(!mostrarFiltros)}
               className="text-indigo-600 hover:text-indigo-700 flex items-center gap-2"
             >
               {mostrarFiltros ? <FiX /> : <FiFilter />}
-              {mostrarFiltros ? "Ocultar" : "Mostrar"} Filtros
+              {mostrarFiltros ? t("common.close") : t("common.edit")} {t("nav.filters")}
             </button>
           </div>
 
@@ -162,13 +164,13 @@ export default function Filtros() {
               {/* Palavra-chave */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Palavra-chave
+                  {t("filters.keyword")}
                 </label>
                 <input
                   type="text"
                   value={filtros.palavra_chave || ""}
                   onChange={(e) => setFiltros({ ...filtros, palavra_chave: e.target.value })}
-                  placeholder="Buscar no título e objeto..."
+                  placeholder={t("filters.keyword")}
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
                 />
               </div>
@@ -190,7 +192,7 @@ export default function Filtros() {
               {/* Categoria */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Categoria
+                  {t("filters.category")}
                 </label>
                 <select
                   value={filtros.categoria || ""}
@@ -209,7 +211,7 @@ export default function Filtros() {
               {/* Estado */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Estado (UF)
+                  {t("filters.state")}
                 </label>
                 <select
                   value={filtros.estado || ""}
@@ -228,7 +230,7 @@ export default function Filtros() {
               {/* Cidade */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Cidade
+                  {t("filters.city")}
                 </label>
                 <input
                   type="text"
@@ -242,7 +244,7 @@ export default function Filtros() {
               {/* Modalidade */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Modalidade
+                  {t("filters.modality")}
                 </label>
                 <select
                   value={filtros.modalidade || ""}
@@ -261,7 +263,7 @@ export default function Filtros() {
               {/* Valor Mínimo */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Valor Mínimo (R$)
+                  {t("filters.minValue")}
                 </label>
                 <input
                   type="number"
@@ -275,7 +277,7 @@ export default function Filtros() {
               {/* Valor Máximo */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Valor Máximo (R$)
+                  {t("filters.maxValue")}
                 </label>
                 <input
                   type="number"
@@ -308,7 +310,7 @@ export default function Filtros() {
               {/* Situação */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Situação
+                  {t("filters.situation")}
                 </label>
                 <select
                   value={filtros.situacao || ""}
@@ -367,12 +369,12 @@ export default function Filtros() {
               {loading ? (
                 <>
                   <FiRefreshCw className="animate-spin" />
-                  Buscando...
+                  {t("filters.searching")}
                 </>
               ) : (
                 <>
                   <FiSearch />
-                  Aplicar Filtros
+                  {t("filters.search")}
                 </>
               )}
             </button>
@@ -381,7 +383,7 @@ export default function Filtros() {
               className="px-6 py-3 border border-gray-300 text-gray-700 rounded-lg font-medium hover:bg-gray-50 transition-colors flex items-center gap-2"
             >
               <FiX />
-              Limpar
+              {t("filters.clear")}
             </button>
           </div>
         </div>
@@ -390,22 +392,20 @@ export default function Filtros() {
         <div className="bg-white rounded-xl shadow-soft p-6">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-xl font-semibold text-gray-900">
-              Resultados ({total} licitações encontradas)
+              {t("filters.results")} ({total})
             </h2>
           </div>
 
           {loading ? (
             <div className="text-center py-12">
               <FiRefreshCw className="animate-spin text-indigo-600 text-4xl mx-auto mb-4" />
-              <p className="text-gray-600">Buscando licitações...</p>
+              <p className="text-gray-600">{t("filters.searching")}</p>
             </div>
           ) : licitacoes.length === 0 ? (
             <div className="text-center py-12">
               <FiFilter className="text-gray-400 text-5xl mx-auto mb-4" />
               <p className="text-gray-600 text-lg mb-2">
-                {total === 0 
-                  ? "Nenhuma licitação encontrada" 
-                  : "Nenhuma licitação corresponde aos filtros aplicados"}
+                {t("filters.noResults")}
               </p>
               <p className="text-gray-500 text-sm mb-4">
                 {total === 0 
@@ -478,7 +478,7 @@ export default function Filtros() {
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-2 text-indigo-600 hover:text-indigo-700 font-medium text-sm"
                     >
-                      Ver edital
+                      {t("filters.viewDetails")}
                       <FiExternalLink />
                     </a>
                   </div>

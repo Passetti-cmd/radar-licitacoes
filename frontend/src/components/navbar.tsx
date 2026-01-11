@@ -1,21 +1,24 @@
 import React from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
-import { 
-  FiHome, 
-  FiKey, 
-  FiUser, 
-  FiLogOut, 
-  FiMenu, 
+import {
+  FiHome,
+  FiKey,
+  FiUser,
+  FiLogOut,
+  FiMenu,
   FiX,
   FiSearch,
-  FiFilter
+  FiFilter,
 } from "react-icons/fi";
 import { useState } from "react";
+import { useLanguage } from "../contexts/LanguageContext";
+import LanguageSelector from "./LanguageSelector";
 
 export default function Navbar() {
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { t } = useLanguage();
 
   const handleLogout = () => {
     localStorage.removeItem("token");
@@ -25,10 +28,10 @@ export default function Navbar() {
   const isActive = (path: string) => location.pathname === path;
 
   const navLinks = [
-    { path: "/dashboard", label: "Dashboard", icon: FiHome },
-    { path: "/filtros", label: "Filtros", icon: FiFilter },
-    { path: "/keywords", label: "Palavras-chave", icon: FiKey },
-    { path: "/profile", label: "Perfil", icon: FiUser },
+    { path: "/dashboard", label: t("nav.dashboard"), icon: FiHome },
+    { path: "/filtros", label: t("nav.filters"), icon: FiFilter },
+    { path: "/keywords", label: t("nav.keywords"), icon: FiKey },
+    { path: "/profile", label: t("nav.profile"), icon: FiUser },
   ];
 
   return (
@@ -41,8 +44,12 @@ export default function Navbar() {
               <FiSearch className="text-white text-xl" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-gradient">Radar de Licitações</h1>
-              <p className="text-xs text-gray-500 hidden sm:block">Sua plataforma inteligente</p>
+              <h1 className="text-xl font-bold text-gradient">
+                {t("nav.brand")}
+              </h1>
+              <p className="text-xs text-gray-500 hidden sm:block">
+                {t("nav.tagline")}
+              </p>
             </div>
           </Link>
 
@@ -54,9 +61,10 @@ export default function Navbar() {
                 to={path}
                 className={`
                   flex items-center space-x-2 px-4 py-2 rounded-lg font-medium transition-all duration-200
-                  ${isActive(path)
-                    ? "bg-indigo-50 text-indigo-700 shadow-sm"
-                    : "text-gray-600 hover:bg-gray-50 hover:text-indigo-600"
+                  ${
+                    isActive(path)
+                      ? "bg-indigo-50 text-indigo-700 shadow-sm"
+                      : "text-gray-600 hover:bg-gray-50 hover:text-indigo-600"
                   }
                 `}
               >
@@ -64,12 +72,13 @@ export default function Navbar() {
                 <span>{label}</span>
               </Link>
             ))}
+            <LanguageSelector />
             <button
               onClick={handleLogout}
               className="flex items-center space-x-2 px-4 py-2 rounded-lg font-medium text-red-600 hover:bg-red-50 transition-all duration-200 ml-2"
             >
               <FiLogOut className="text-lg" />
-              <span>Sair</span>
+              <span>{t("nav.logout")}</span>
             </button>
           </div>
 
@@ -78,7 +87,11 @@ export default function Navbar() {
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="md:hidden p-2 rounded-lg text-gray-600 hover:bg-gray-100 transition"
           >
-            {mobileMenuOpen ? <FiX className="text-2xl" /> : <FiMenu className="text-2xl" />}
+            {mobileMenuOpen ? (
+              <FiX className="text-2xl" />
+            ) : (
+              <FiMenu className="text-2xl" />
+            )}
           </button>
         </div>
       </div>
@@ -94,9 +107,10 @@ export default function Navbar() {
                 onClick={() => setMobileMenuOpen(false)}
                 className={`
                   flex items-center space-x-3 px-4 py-3 rounded-lg font-medium transition-all
-                  ${isActive(path)
-                    ? "bg-indigo-50 text-indigo-700"
-                    : "text-gray-600 hover:bg-gray-50"
+                  ${
+                    isActive(path)
+                      ? "bg-indigo-50 text-indigo-700"
+                      : "text-gray-600 hover:bg-gray-50"
                   }
                 `}
               >
@@ -104,6 +118,9 @@ export default function Navbar() {
                 <span>{label}</span>
               </Link>
             ))}
+            <div className="px-4 py-2">
+              <LanguageSelector />
+            </div>
             <button
               onClick={() => {
                 handleLogout();
@@ -112,7 +129,7 @@ export default function Navbar() {
               className="flex items-center space-x-3 px-4 py-3 rounded-lg font-medium text-red-600 hover:bg-red-50 w-full text-left"
             >
               <FiLogOut className="text-xl" />
-              <span>Sair</span>
+              <span>{t("nav.logout")}</span>
             </button>
           </div>
         </div>

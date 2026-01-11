@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { getKeywords, createKeyword, deleteKeyword } from "../api/keywords";
 import Navbar from "../components/navbar";
+import { useLanguage } from "../contexts/LanguageContext";
 import { FiKey, FiPlus, FiX, FiTag, FiAlertCircle, FiCheck } from "react-icons/fi";
 
 interface Keyword {
@@ -14,6 +15,7 @@ export default function Keywords() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const { t } = useLanguage();
 
   const token = localStorage.getItem("token") || "";
 
@@ -27,11 +29,12 @@ export default function Keywords() {
         setKeywords(res.keywords);
       } catch (err: any) {
         console.error("Erro ao buscar keywords", err);
-        setError(err?.response?.data?.detail || "Erro ao carregar palavras-chave");
+        setError(err?.response?.data?.detail || t("keywords.error"));
       }
     };
 
     fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -42,14 +45,14 @@ export default function Keywords() {
     
     try {
       if (!nova.trim()) {
-        setError("Digite uma palavra-chave");
+        setError(t("keywords.placeholder"));
         setLoading(false);
         return;
       }
       
       await createKeyword(token, nova.trim());
       setNova("");
-      setSuccess("Palavra-chave adicionada com sucesso!");
+      setSuccess(t("keywords.success"));
 
       const res = await getKeywords(token);
       if (res && Array.isArray(res.keywords)) {
@@ -59,14 +62,14 @@ export default function Keywords() {
       setTimeout(() => setSuccess(""), 3000);
     } catch (err: any) {
       console.error("Erro ao adicionar keyword", err);
-      setError(err?.response?.data?.detail || "Erro ao adicionar palavra-chave");
+      setError(err?.response?.data?.detail || t("keywords.errorAdd"));
     } finally {
       setLoading(false);
     }
   };
 
   const handleDelete = async (keywordId: number) => {
-    if (!window.confirm("Tem certeza que deseja remover esta palavra-chave?")) {
+    if (!window.confirm(t("common.confirm") + " " + t("keywords.delete") + "?")) {
       return;
     }
     
@@ -80,7 +83,7 @@ export default function Keywords() {
       setTimeout(() => setSuccess(""), 3000);
     } catch (err: any) {
       console.error("Erro ao remover keyword", err);
-      setError(err?.response?.data?.detail || "Erro ao remover palavra-chave");
+      setError(err?.response?.data?.detail || t("keywords.errorDelete"));
     }
   };
 
@@ -96,8 +99,8 @@ export default function Keywords() {
                 <FiKey className="text-indigo-600 text-2xl" />
               </div>
               <div>
-                <h1 className="text-4xl font-bold text-gray-900">Palavras-chave</h1>
-                <p className="text-gray-600">Gerencie as palavras-chave para monitorar licitações</p>
+                <h1 className="text-4xl font-bold text-gray-900">{t("keywords.title")}</h1>
+                <p className="text-gray-600">{t("keywords.subtitle")}</p>
               </div>
             </div>
           </div>
@@ -108,7 +111,7 @@ export default function Keywords() {
               <div className="bg-white rounded-2xl shadow-strong p-6 sticky top-24">
                 <h2 className="text-xl font-bold text-gray-900 mb-4 flex items-center space-x-2">
                   <FiPlus className="text-indigo-600" />
-                  <span>Adicionar Nova</span>
+                  <span>{t("keywords.add")}</span>
                 </h2>
 
                 {success && (
@@ -128,7 +131,7 @@ export default function Keywords() {
                 <form onSubmit={handleSubmit} className="space-y-4">
                   <div>
                     <label className="block mb-2 text-sm font-semibold text-gray-700">
-                      Palavra-chave
+                      {t("keywords.add")}
                     </label>
                     <input
                       type="text"
@@ -139,11 +142,11 @@ export default function Keywords() {
                         setSuccess("");
                       }}
                       className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition outline-none"
-                      placeholder="Ex: informática, software..."
+                      placeholder={t("keywords.placeholder")}
                       disabled={loading}
                     />
                     <p className="mt-1 text-xs text-gray-500">
-                      Digite palavras relacionadas ao seu negócio
+                      {t("keywords.emptyDesc")}
                     </p>
                   </div>
 
@@ -155,12 +158,12 @@ export default function Keywords() {
                     {loading ? (
                       <>
                         <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
-                        <span>Adicionando...</span>
+                        <span>{t("keywords.adding")}</span>
                       </>
                     ) : (
                       <>
                         <FiPlus />
-                        <span>Adicionar</span>
+                        <span>{t("keywords.addButton")}</span>
                       </>
                     )}
                   </button>
@@ -175,10 +178,10 @@ export default function Keywords() {
                   <div>
                     <h2 className="text-2xl font-bold text-gray-900 flex items-center space-x-2">
                       <FiTag />
-                      <span>Palavras-chave Cadastradas</span>
+                      <span>{t("keywords.title")}</span>
                     </h2>
                     <p className="text-sm text-gray-600 mt-1">
-                      {keywords.length} {keywords.length === 1 ? "palavra-chave" : "palavras-chave"}
+                      {keywords.length} {keywords.length === 1 ? t("dashboard.keyword") : t("dashboard.keywords")}
                     </p>
                   </div>
                 </div>
@@ -199,7 +202,7 @@ export default function Keywords() {
                         <button
                           onClick={() => handleDelete(kw.id)}
                           className="opacity-0 group-hover:opacity-100 p-2 text-red-500 hover:bg-red-50 rounded-lg transition-all"
-                          title="Remover palavra-chave"
+                          title={t("keywords.delete")}
                         >
                           <FiX className="text-xl" />
                         </button>
@@ -211,9 +214,9 @@ export default function Keywords() {
                     <div className="bg-gray-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
                       <FiKey className="text-gray-400 text-3xl" />
                     </div>
-                    <p className="text-gray-600 text-lg mb-2">Nenhuma palavra-chave cadastrada</p>
+                    <p className="text-gray-600 text-lg mb-2">{t("keywords.empty")}</p>
                     <p className="text-gray-500 text-sm">
-                      Adicione palavras-chave para começar a receber notificações de licitações
+                      {t("keywords.emptyDesc")}
                     </p>
                   </div>
                 )}

@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import Navbar from "../components/navbar";
 import { getUserProfile, updateUserProfile } from "../api/users";
-import { FiUser, FiMail, FiSave, FiCheck, FiEdit2 } from "react-icons/fi";
+import { useLanguage } from "../contexts/LanguageContext";
+import { FiUser, FiMail, FiSave, FiCheck } from "react-icons/fi";
 
 export default function Profile() {
   const [nome, setNome] = useState("");
@@ -10,6 +11,7 @@ export default function Profile() {
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
+  const { t } = useLanguage();
 
   const token = localStorage.getItem("token") || "";
 
@@ -21,13 +23,14 @@ export default function Profile() {
         setEmail(data.email);
       } catch (err) {
         console.error("Erro ao carregar perfil", err);
-        setError("Erro ao carregar dados do perfil");
+        setError(t("profile.error"));
       } finally {
         setLoading(false);
       }
     };
 
     fetchProfile();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -42,7 +45,7 @@ export default function Profile() {
       setTimeout(() => setSuccess(false), 3000);
     } catch (err: any) {
       console.error("Erro ao atualizar perfil", err);
-      setError(err?.response?.data?.detail || "Erro ao atualizar perfil");
+      setError(err?.response?.data?.detail || t("profile.error"));
     } finally {
       setSaving(false);
     }
@@ -54,15 +57,17 @@ export default function Profile() {
       <div className="min-h-screen bg-gradient-secondary">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <div className="mb-8">
-            <h1 className="text-4xl font-bold text-gray-900 mb-2">Meu Perfil</h1>
-            <p className="text-gray-600">Gerencie suas informações pessoais</p>
+            <h1 className="text-4xl font-bold text-gray-900 mb-2">
+              {t("profile.title")}
+            </h1>
+            <p className="text-gray-600">{t("profile.subtitle")}</p>
           </div>
 
           <div className="bg-white rounded-2xl shadow-strong p-8 animate-fade-in">
             {loading ? (
               <div className="text-center py-12">
                 <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto mb-4"></div>
-                <p className="text-gray-600">Carregando dados do perfil...</p>
+                <p className="text-gray-600">{t("profile.loading")}</p>
               </div>
             ) : (
               <>
@@ -80,7 +85,9 @@ export default function Profile() {
                 {success && (
                   <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg flex items-center space-x-2">
                     <FiCheck className="text-green-600" />
-                    <p className="text-sm text-green-700">Perfil atualizado com sucesso!</p>
+                    <p className="text-sm text-green-700">
+                      {t("profile.success")}
+                    </p>
                   </div>
                 )}
 
@@ -94,14 +101,14 @@ export default function Profile() {
                   <div>
                     <label className="block mb-2 text-sm font-semibold text-gray-700 flex items-center space-x-2">
                       <FiUser />
-                      <span>Nome completo</span>
+                      <span>{t("profile.name")}</span>
                     </label>
                     <input
                       type="text"
                       value={nome}
                       onChange={(e) => setNome(e.target.value)}
                       className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition outline-none"
-                      placeholder="Seu nome completo"
+                      placeholder={t("profile.name")}
                       required
                     />
                   </div>
@@ -109,7 +116,7 @@ export default function Profile() {
                   <div>
                     <label className="block mb-2 text-sm font-semibold text-gray-700 flex items-center space-x-2">
                       <FiMail />
-                      <span>Email</span>
+                      <span>{t("profile.email")}</span>
                     </label>
                     <input
                       type="email"
@@ -130,12 +137,12 @@ export default function Profile() {
                       {saving ? (
                         <>
                           <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
-                          <span>Salvando...</span>
+                          <span>{t("profile.saving")}</span>
                         </>
                       ) : (
                         <>
                           <FiSave />
-                          <span>Salvar Alterações</span>
+                          <span>{t("profile.save")}</span>
                         </>
                       )}
                     </button>
