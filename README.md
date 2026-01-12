@@ -5,7 +5,18 @@ A comprehensive full-stack web application that helps companies discover and man
 ![Tech Stack](https://img.shields.io/badge/Stack-FastAPI%20%7C%20React%20%7C%20TypeScript-blue)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
-## 🌟 Features
+## 🌟 Overview
+
+This project demonstrates a production-ready procurement management system built with modern web technologies. It showcases:
+
+- **Full-stack development** with Python (FastAPI) and React (TypeScript)
+- **AI/ML integration** for intelligent tender matching and scoring
+- **Web scraping** capabilities with multi-portal support
+- **Internationalization** (i18n) with 3 languages
+- **Security best practices** with JWT authentication and password hashing
+- **Scalable architecture** with clean code separation and modular design
+
+## ✨ Key Features
 
 ### Core Functionality
 
@@ -36,8 +47,9 @@ A comprehensive full-stack web application that helps companies discover and man
 - **Database**: MySQL with SQLAlchemy ORM
 - **Authentication**: JWT tokens with password hashing (bcrypt)
 - **AI Integration**: Custom adherence scoring algorithm
-- **Scraping**: Multi-threaded web scraping with Playwright
+- **Scraping**: Multi-threaded web scraping with Playwright (Windows-compatible)
 - **API**: RESTful API with comprehensive error handling
+- **Security**: Environment-based configuration, CORS protection, input validation
 
 ### Frontend (React + TypeScript)
 
@@ -83,51 +95,62 @@ pip install -r requirements.txt
 
 3. **Database Configuration**
 
-```bash
-# Create a .env file in the backend directory
-cd backend
-cp .env.example .env
-
-# Edit .env with your database credentials
-# Windows (PowerShell)
-notepad .env
-
-# Linux/Mac
-nano .env
-```
-
-**Required environment variables:**
+Create a `.env` file in the `backend` directory:
 
 ```env
+# Database Configuration
 DB_HOST=localhost
-DB_USER=root
-DB_PASSWORD=your_password
+DB_USER=your_db_user
+DB_PASSWORD=your_db_password
 DB_NAME=radar_db
 DB_PORT=3306
-SECRET_KEY=your-secret-key-here
+
+# Security - REQUIRED in production!
+JWT_SECRET=your-very-secure-secret-key-here-minimum-32-characters
+ALGORITHM=HS256
+ACCESS_TOKEN_EXPIRE_MINUTES=30
+
+# CORS Configuration (comma-separated for multiple origins)
+ALLOWED_ORIGINS=http://localhost:3000,http://localhost:3001
+
+# Frontend URL for password recovery emails
+FRONTEND_URL=http://localhost:3000
 ```
 
-4. **Run Database Migrations**
+**⚠️ Security Note:** Never commit the `.env` file to version control. The `.gitignore` file is configured to exclude it.
 
-```bash
-python migrate_simple.py
-python migrate_tenders_matches.py
+4. **Database Setup**
+
+```sql
+CREATE DATABASE radar_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
 5. **Start Backend Server**
 
 ```bash
+cd backend
 uvicorn main:app --reload --port 8000
 ```
+
+The API will be available at `http://localhost:8000`
+API documentation: `http://localhost:8000/docs`
 
 6. **Frontend Setup**
 
 ```bash
-cd ../frontend
+cd frontend
 npm install
 ```
 
-7. **Start Frontend Development Server**
+7. **Frontend Configuration (Optional)**
+
+Create a `.env` file in the `frontend` directory for production:
+
+```env
+REACT_APP_API_BASE_URL=http://localhost:8000
+```
+
+8. **Start Frontend Development Server**
 
 ```bash
 npm start
@@ -144,65 +167,50 @@ tender-radar/
 │   ├── models.py              # SQLAlchemy database models
 │   ├── schemas.py             # Pydantic schemas for validation
 │   ├── database.py            # Database connection configuration
+│   ├── dependencies.py        # FastAPI dependencies (auth, DB)
 │   ├── routes/                # API route handlers
 │   │   ├── auth.py           # Authentication endpoints
 │   │   ├── keywords.py       # Keyword management
 │   │   ├── licitacoes.py     # Tender operations
 │   │   ├── matches.py        # Tender matching
-│   │   └── ...
+│   │   ├── dashboard.py      # Dashboard statistics
+│   │   └── ...               # Other route modules
 │   ├── services/              # Business logic services
 │   │   ├── ai/               # AI scoring algorithms
 │   │   ├── scraper/          # Web scraping services
+│   │   │   ├── pncp_scraper.py
+│   │   │   ├── multi_portal.py
+│   │   │   └── portal_base.py
 │   │   └── notifications/    # Notification services
-│   └── utils/                # Utility functions
+│   ├── utils/                # Utility functions
+│   │   ├── auth.py           # JWT and password hashing
+│   │   └── email.py          # Email utilities
+│   └── requirements.txt      # Python dependencies
 │
 ├── frontend/
 │   ├── src/
 │   │   ├── pages/            # React page components
+│   │   │   ├── login.tsx
+│   │   │   ├── dashboard.tsx
+│   │   │   ├── keywords.tsx
+│   │   │   └── ...
 │   │   ├── components/       # Reusable components
+│   │   │   ├── navbar.tsx
+│   │   │   ├── LanguageSelector.tsx
+│   │   │   └── ...
 │   │   ├── contexts/        # React Context providers
+│   │   │   └── LanguageContext.tsx
 │   │   ├── api/             # API client functions
+│   │   │   ├── axios.ts
+│   │   │   ├── auth.ts
+│   │   │   └── ...
 │   │   └── types/           # TypeScript type definitions
-│   └── public/              # Static assets
+│   ├── public/              # Static assets
+│   └── package.json         # Node.js dependencies
 │
-└── README.md
-```
-
-## 🔧 Configuration
-
-### Environment Variables
-
-**Backend (.env)**
-Copy `backend/.env.example` to `backend/.env` and fill in your values:
-
-```env
-DB_HOST=localhost
-DB_USER=root
-DB_PASSWORD=your_password
-DB_NAME=radar_db
-DB_PORT=3306
-SECRET_KEY=your-secret-key-here
-ALGORITHM=HS256
-ACCESS_TOKEN_EXPIRE_MINUTES=30
-```
-
-**Frontend**
-The frontend API base URL is configured in `frontend/src/api/axios.ts`. Update it if your backend runs on a different port or host.
-
-### Database Setup
-
-1. Create MySQL database:
-
-```sql
-CREATE DATABASE radar_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-```
-
-2. Run migrations:
-
-```bash
-cd backend
-python migrate_simple.py
-python migrate_tenders_matches.py
+├── .gitignore               # Git ignore rules
+├── LICENSE                  # MIT License
+└── README.md               # This file
 ```
 
 ## 🎯 Key Features Explained
@@ -234,6 +242,8 @@ The scraper supports multiple Brazilian tender portals:
 - **ComprasNet** - Federal government procurement portal
 - Extensible architecture for custom portal integrations
 
+**Windows Compatibility**: The scraper uses a thread-based approach for Windows compatibility, ensuring it works across all platforms.
+
 ### 4. Internationalization
 
 Full i18n support with:
@@ -242,6 +252,7 @@ Full i18n support with:
 - English
 - German
 - Easy to add more languages via `LanguageContext.tsx`
+- Language preference persisted in localStorage
 
 ### 5. User Actions
 
@@ -249,151 +260,128 @@ Users can interact with tenders through:
 
 - **Favorites**: Mark important tenders
 - **Archive**: Organize completed tenders
-- **Ignore**: Filter out irrelevant tenders
-- **Notes**: Add custom annotations
+- **Ignore**: Hide irrelevant tenders
+- **Notes**: Add custom notes and reminders
 
-### 6. Export & Reporting
+## 🔒 Security Features
 
-Export filtered tenders to:
-
-- Excel (.xlsx)
-- CSV
-- PDF reports (planned)
+- **JWT Authentication**: Secure token-based authentication
+- **Password Hashing**: bcrypt with salt rounds
+- **CORS Protection**: Configurable allowed origins
+- **Environment Variables**: Sensitive data stored in `.env` files
+- **Input Validation**: Pydantic schemas for request validation
+- **SQL Injection Protection**: SQLAlchemy ORM with parameterized queries
+- **Password Recovery**: Secure token-based password reset
 
 ## 🧪 Testing
 
-### Backend Tests
+### Backend
 
 ```bash
 cd backend
-pytest tests/
+pytest
 ```
 
-### Frontend Tests
+### Frontend
 
 ```bash
 cd frontend
 npm test
 ```
 
-## 📦 Deployment
+## 📦 Production Deployment
 
-### Backend Deployment
+### Backend
 
-1. Set up a production MySQL database
-2. Configure environment variables
-3. Run migrations
-4. Use a production ASGI server (e.g., Gunicorn with Uvicorn workers)
+1. Set all required environment variables in `.env`
+2. Use a production WSGI server (e.g., Gunicorn with Uvicorn workers)
+3. Configure reverse proxy (Nginx) for SSL/TLS
+4. Set up database backups
+5. Configure logging and monitoring
 
-```bash
-gunicorn main:app -w 4 -k uvicorn.workers.UvicornWorker
-```
+### Frontend
 
-### Frontend Deployment
-
-Build the production bundle:
+1. Build the production bundle:
 
 ```bash
 cd frontend
 npm run build
 ```
 
-Deploy the `build/` directory to your hosting service (Vercel, Netlify, AWS S3, etc.)
+2. Serve the `build` directory with a web server (Nginx, Apache, etc.)
+3. Configure environment variables for production API URL
 
 ## 🤝 Contributing
 
-Contributions are welcome! Please feel free to submit a Pull Request.
-
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
-
-## 📝 License
-
-This project is licensed under the MIT License - see the LICENSE file for details.
-
-## 🛠️ Tech Stack Details
-
-### Backend Technologies
-
-- **FastAPI**: Modern, fast web framework for building APIs
-- **SQLAlchemy**: Powerful ORM for database operations
-- **Pydantic**: Data validation using Python type annotations
-- **PyJWT**: JSON Web Token implementation for authentication
-- **Playwright**: Browser automation for web scraping
-- **Bcrypt**: Password hashing for security
-- **MySQL**: Relational database management system
-
-### Frontend Technologies
-
-- **React 18**: UI library with hooks and context API
-- **TypeScript**: Type-safe JavaScript
-- **Tailwind CSS**: Utility-first CSS framework
-- **React Router**: Declarative routing for React
-- **Axios**: Promise-based HTTP client
-- **React Icons**: Popular icon library
-
-## 📊 Database Schema
-
-The application uses a relational database with the following main entities:
-
-- **Users**: User accounts with authentication
-- **Companies**: Company profiles with CNAE codes
-- **Keywords**: Searchable keywords for matching
-- **Tenders**: Public tender information
-- **Matches**: Tender-keyword matches
-- **UserTenderActions**: User interactions (favorite, archive, ignore)
-- **TenderScores**: AI-calculated adherence scores
-- **Notifications**: User notifications
-- **Tasks**: Tender-related tasks and reminders
-- **Proposals**: Generated proposals
-- **Documents**: PDF documents and attachments
-
-## 🔒 Security Features
-
-- Password hashing with bcrypt
-- JWT token-based authentication
-- CORS configuration
-- SQL injection prevention (SQLAlchemy ORM)
-- Input validation with Pydantic
-- Environment variable management
-
-## 📈 Performance Optimizations
-
-- Database indexing on frequently queried columns
-- Async/await for non-blocking operations
-- Efficient query patterns with SQLAlchemy
-- React component memoization
-- Lazy loading for routes
-- Optimized bundle size
-
-## 👨‍💻 Author
-
-Built as a portfolio project demonstrating:
-
-- Full-stack development skills (Python, TypeScript, React)
-- Modern web technologies and best practices
-- AI/ML integration for intelligent matching
-- Internationalization (i18n) implementation
-- Clean code architecture and design patterns
-- RESTful API design
-- Database design and optimization
-- Web scraping and automation
-- Responsive UI/UX design
-
-## 🙏 Acknowledgments
-
-- **FastAPI** team for the excellent async framework
-- **React** team for the amazing frontend library
-- **Tailwind CSS** for the utility-first CSS framework
-- All open-source contributors whose packages made this possible
+This is a portfolio project. For questions or suggestions, please open an issue.
 
 ## 📄 License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
+## 🛠️ Technologies Used
+
+### Backend
+
+- FastAPI
+- SQLAlchemy
+- Pydantic
+- Playwright
+- bcrypt
+- python-jose
+- MySQL
+
+### Frontend
+
+- React 18
+- TypeScript
+- Tailwind CSS
+- React Router
+- Axios
+- React Icons
+
+## 📝 Notes
+
+- The scraper requires Playwright browsers to be installed: `playwright install chromium`
+- For Windows users, the scraper automatically uses a thread-based approach for compatibility
+- All sensitive configuration should be stored in `.env` files (never committed to version control)
+- The project uses MySQL but can be adapted for PostgreSQL or other databases
+
+## 🎓 Learning Outcomes
+
+This project demonstrates:
+
+- Full-stack development with modern frameworks
+- RESTful API design and implementation
+- Database design and ORM usage
+- Authentication and authorization
+- Web scraping and data processing
+- AI/ML integration for business logic
+- Internationalization (i18n)
+- Responsive UI/UX design
+- Security best practices
+- Production deployment considerations
+
+## 📄 License & Copyright
+
+**Copyright © 2025 - All Rights Reserved**
+
+This project is a **PORTFOLIO PROJECT** created for demonstration purposes only.
+
+While this repository is publicly available for viewing as part of a professional portfolio,
+**the use, reproduction, distribution, modification, or commercial exploitation of this
+code is STRICTLY PROHIBITED without explicit written permission from the copyright holder.**
+
+This project is NOT open source in the traditional sense. It is shared publicly
+solely for the purpose of showcasing technical skills and project capabilities
+to potential employers and clients.
+
+**Unauthorized use of this code may result in legal action.**
+
+For licensing inquiries or permission requests, please contact the repository owner.
+
+See [LICENSE](LICENSE) file for full terms and conditions.
+
 ---
 
-**Note**: This is a portfolio project. For production use, ensure proper security measures, error handling, testing, and monitoring are in place.
+**Built with ❤️ for portfolio showcase**

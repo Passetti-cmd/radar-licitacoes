@@ -40,6 +40,8 @@ venv.bak/
 .env
 .env.local
 .env.*.local
+.env.development
+.env.production
 
 # Node
 node_modules/
@@ -83,3 +85,10 @@ backend/licitacoes.json
 backend/test_connection.py
 backend/requirements_avancado.txt
 scripts/
+
+# Migration scripts (may contain sensitive info in comments)
+backend/migrate_simple.py
+backend/migrate_tenders_matches.py
+
+# Example files (safe to commit, but keep them updated)
+# .env.example files are intentionally included in version control

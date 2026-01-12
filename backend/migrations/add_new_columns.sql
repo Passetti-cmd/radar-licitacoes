@@ -1,7 +1,7 @@
--- Script SQL para adicionar novas colunas e tabelas
--- Execute este script no seu banco de dados MySQL
+-- SQL script to add new columns and tables
+-- Execute this script on your MySQL database
 
--- 1. Adicionar novas colunas na tabela users (com verificação)
+-- 1. Add new columns to users table (with verification)
 SET @dbname = DATABASE();
 SET @tablename = "users";
 SET @preparedStatement = (SELECT IF(
@@ -12,7 +12,7 @@ SET @preparedStatement = (SELECT IF(
       AND (table_schema = @dbname)
       AND (column_name = 'role')
   ) > 0,
-  "SELECT 'Coluna role já existe' AS resultado;",
+  "SELECT 'Column role already exists' AS result;",
   "ALTER TABLE users ADD COLUMN role VARCHAR(50) DEFAULT 'user' AFTER password_hash;"
 ));
 PREPARE alterIfNotExists FROM @preparedStatement;
@@ -27,7 +27,7 @@ SET @preparedStatement = (SELECT IF(
       AND (table_schema = @dbname)
       AND (column_name = 'company_id')
   ) > 0,
-  "SELECT 'Coluna company_id já existe' AS resultado;",
+  "SELECT 'Column company_id already exists' AS result;",
   "ALTER TABLE users ADD COLUMN company_id INT NULL AFTER role;"
 ));
 PREPARE alterIfNotExists FROM @preparedStatement;
@@ -42,7 +42,7 @@ SET @preparedStatement = (SELECT IF(
       AND (table_schema = @dbname)
       AND (column_name = 'phone')
   ) > 0,
-  "SELECT 'Coluna phone já existe' AS resultado;",
+  "SELECT 'Column phone already exists' AS result;",
   "ALTER TABLE users ADD COLUMN phone VARCHAR(20) NULL AFTER company_id;"
 ));
 PREPARE alterIfNotExists FROM @preparedStatement;
@@ -57,7 +57,7 @@ SET @preparedStatement = (SELECT IF(
       AND (table_schema = @dbname)
       AND (column_name = 'telegram_chat_id')
   ) > 0,
-  "SELECT 'Coluna telegram_chat_id já existe' AS resultado;",
+  "SELECT 'Column telegram_chat_id already exists' AS result;",
   "ALTER TABLE users ADD COLUMN telegram_chat_id VARCHAR(100) NULL AFTER phone;"
 ));
 PREPARE alterIfNotExists FROM @preparedStatement;
@@ -72,7 +72,7 @@ SET @preparedStatement = (SELECT IF(
       AND (table_schema = @dbname)
       AND (column_name = 'cnae')
   ) > 0,
-  "SELECT 'Coluna cnae já existe' AS resultado;",
+  "SELECT 'Column cnae already exists' AS result;",
   "ALTER TABLE users ADD COLUMN cnae VARCHAR(20) NULL AFTER telegram_chat_id;"
 ));
 PREPARE alterIfNotExists FROM @preparedStatement;
@@ -87,14 +87,14 @@ SET @preparedStatement = (SELECT IF(
       AND (table_schema = @dbname)
       AND (column_name = 'is_active')
   ) > 0,
-  "SELECT 'Coluna is_active já existe' AS resultado;",
+  "SELECT 'Column is_active already exists' AS result;",
   "ALTER TABLE users ADD COLUMN is_active BOOLEAN DEFAULT TRUE AFTER cnae;"
 ));
 PREPARE alterIfNotExists FROM @preparedStatement;
 EXECUTE alterIfNotExists;
 DEALLOCATE PREPARE alterIfNotExists;
 
--- 2. Criar tabela companies (se não existir)
+-- 2. Create companies table (if not exists)
 CREATE TABLE IF NOT EXISTS companies (
     id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(255) NOT NULL,
@@ -106,7 +106,7 @@ CREATE TABLE IF NOT EXISTS companies (
     INDEX idx_cnpj (cnpj)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 3. Adicionar foreign key para company_id (se não existir)
+-- 3. Add foreign key for company_id (if not exists)
 SET @fk_exists = (
     SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
     WHERE CONSTRAINT_NAME = 'fk_users_company' 
@@ -116,14 +116,14 @@ SET @fk_exists = (
 
 SET @sql = IF(@fk_exists = 0,
     'ALTER TABLE users ADD CONSTRAINT fk_users_company FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE SET NULL;',
-    'SELECT "Foreign key fk_users_company já existe" AS resultado;'
+    'SELECT "Foreign key fk_users_company already exists" AS result;'
 );
 
 PREPARE stmt FROM @sql;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
--- 4. Criar tabela subscriptions
+-- 4. Create subscriptions table
 CREATE TABLE IF NOT EXISTS subscriptions (
     id INT AUTO_INCREMENT PRIMARY KEY,
     company_id INT NOT NULL,
@@ -138,7 +138,7 @@ CREATE TABLE IF NOT EXISTS subscriptions (
     INDEX idx_status (status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 5. Criar tabela tender_scores
+-- 5. Create tender_scores table
 CREATE TABLE IF NOT EXISTS tender_scores (
     id INT AUTO_INCREMENT PRIMARY KEY,
     tender_id INT NOT NULL,
@@ -156,7 +156,7 @@ CREATE TABLE IF NOT EXISTS tender_scores (
     INDEX idx_score (score)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 6. Criar tabela notifications
+-- 6. Create notifications table
 CREATE TABLE IF NOT EXISTS notifications (
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
@@ -178,7 +178,7 @@ CREATE TABLE IF NOT EXISTS notifications (
     INDEX idx_read (read)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 7. Criar tabela tender_tasks
+-- 7. Create tender_tasks table
 CREATE TABLE IF NOT EXISTS tender_tasks (
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
@@ -198,7 +198,7 @@ CREATE TABLE IF NOT EXISTS tender_tasks (
     INDEX idx_due_date (due_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 8. Criar tabela tender_documents
+-- 8. Create tender_documents table
 CREATE TABLE IF NOT EXISTS tender_documents (
     id INT AUTO_INCREMENT PRIMARY KEY,
     tender_id INT NOT NULL,
@@ -214,7 +214,7 @@ CREATE TABLE IF NOT EXISTS tender_documents (
     INDEX idx_tender_id (tender_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 9. Criar tabela proposals
+-- 9. Create proposals table
 CREATE TABLE IF NOT EXISTS proposals (
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
@@ -232,7 +232,7 @@ CREATE TABLE IF NOT EXISTS proposals (
     INDEX idx_status (status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 10. Criar tabela audit_logs
+-- 10. Create audit_logs table
 CREATE TABLE IF NOT EXISTS audit_logs (
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,

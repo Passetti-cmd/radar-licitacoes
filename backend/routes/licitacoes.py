@@ -46,7 +46,8 @@ async def executar_scraper(
     current_user: User = Depends(get_current_user),
 ):
     """
-    Executa o scraper para todas as keywords do usuário e salva novas licitações.
+    Executes the scraper for all user keywords and saves new tenders.
+    The scraper handles Windows compatibility automatically.
     """
     try:
         # Busca as keywords do usuário
@@ -74,67 +75,112 @@ async def executar_scraper(
             resultados = deduplication.deduplicate_list(resultados)
             
             for r in resultados:
-                # Detecta categoria automaticamente
-                categoria = category_detector.detect_category(
-                    r.get("titulo", ""),
-                    r.get("objeto", "")
-                )
+                # Verifica se a licitação já existe no banco
+                tender_existente = None
                 
-                # Parse local para cidade/estado
-                cidade = r.get("cidade", "")
-                estado = r.get("estado", "")
+                # Tenta encontrar por ID externo primeiro (mais confiável)
+                if r.get("id_externo"):
+                    tender_existente = (
+                        db.query(Tender)
+                        .filter(
+                            Tender.id_pncp == r.get("id_externo"),
+                            Tender.origin == r.get("origin", "PNCP")
+                        )
+                        .first()
+                    )
                 
-                # Parse data
-                date_posted = r.get("date_posted")
-                if isinstance(date_posted, str):
-                    try:
-                        date_posted = datetime.strptime(date_posted, "%d/%m/%Y")
-                    except:
-                        date_posted = None
+                # Se não encontrou por ID, tenta por título + órgão
+                if not tender_existente and r.get("titulo") and r.get("orgao"):
+                    tender_existente = (
+                        db.query(Tender)
+                        .filter(
+                            Tender.title == r.get("titulo"),
+                            Tender.orgao == r.get("orgao")
+                        )
+                        .first()
+                    )
                 
-                novo = Tender(
-                    title=r.get("titulo", ""),
-                    link=r.get("link", ""),
-                    objeto=r.get("objeto", ""),
-                    orgao=r.get("orgao", ""),
-                    modalidade=r.get("modalidade", ""),
-                    numero_processo=r.get("numero_processo", ""),
-                    valor_estimado=r.get("valor_estimado", ""),
-                    valor_estimado_numerico=r.get("valor_estimado_numerico"),
-                    cidade=cidade,
-                    estado=estado,
-                    situacao=r.get("situacao", "aberta"),
-                    id_pncp=r.get("id_externo", ""),
-                    id_externo=r.get("id_externo", ""),
-                    categoria=categoria,
-                    data_sessao=r.get("data_sessao"),
-                    ultima_atualizacao=datetime.utcnow(),
-                    origin=r.get("origin", "PNCP"),
-                    date_posted=date_posted.date() if date_posted and hasattr(date_posted, 'date') else date_posted
-                )
-                db.add(novo)
-                db.commit()
-                db.refresh(novo)
+                # Se a licitação já existe, usa ela; senão cria nova
+                if tender_existente:
+                    tender = tender_existente
+                    is_new = False
+                else:
+                    # Detecta categoria automaticamente
+                    categoria = category_detector.detect_category(
+                        r.get("titulo", ""),
+                        r.get("objeto", "")
+                    )
+                    
+                    # Parse local para cidade/estado
+                    cidade = r.get("cidade", "")
+                    estado = r.get("estado", "")
+                    
+                    # Parse data
+                    date_posted = r.get("date_posted")
+                    if isinstance(date_posted, str):
+                        try:
+                            date_posted = datetime.strptime(date_posted, "%d/%m/%Y")
+                        except:
+                            date_posted = None
+                    
+                    tender = Tender(
+                        title=r.get("titulo", ""),
+                        link=r.get("link", ""),
+                        objeto=r.get("objeto", ""),
+                        orgao=r.get("orgao", ""),
+                        modalidade=r.get("modalidade", ""),
+                        numero_processo=r.get("numero_processo", ""),
+                        valor_estimado=r.get("valor_estimado", ""),
+                        valor_estimado_numerico=r.get("valor_estimado_numerico"),
+                        cidade=cidade,
+                        estado=estado,
+                        situacao=r.get("situacao", "aberta"),
+                        id_pncp=r.get("id_externo", ""),
+                        id_externo=r.get("id_externo", ""),
+                        categoria=categoria,
+                        data_sessao=r.get("data_sessao"),
+                        ultima_atualizacao=datetime.utcnow(),
+                        origin=r.get("origin", "PNCP"),
+                        date_posted=date_posted.date() if date_posted and hasattr(date_posted, 'date') else date_posted
+                    )
+                    db.add(tender)
+                    db.commit()
+                    db.refresh(tender)
+                    is_new = True
 
-                # Cria match
-                match = Match(
-                    tender_id=novo.id,
-                    user_id=current_user.id,
-                    keyword=k.keyword,
-                    notified=False
+                # Verifica se já existe match para este usuário e keyword nesta licitação
+                match_existente = (
+                    db.query(Match)
+                    .filter(
+                        Match.tender_id == tender.id,
+                        Match.user_id == current_user.id,
+                        Match.keyword == k.keyword
+                    )
+                    .first()
                 )
-                db.add(match)
-                db.commit()
                 
-                todas_licitacoes.append({
-                    "id": novo.id,
-                    "titulo": novo.title,
-                    "link": novo.link,
-                    "objeto": novo.objeto,
-                    "orgao": novo.orgao,
-                    "modalidade": novo.modalidade,
-                    "categoria": novo.categoria
-                })
+                # Cria match apenas se não existir
+                if not match_existente:
+                    match = Match(
+                        tender_id=tender.id,
+                        user_id=current_user.id,
+                        keyword=k.keyword,
+                        notified=False
+                    )
+                    db.add(match)
+                    db.commit()
+                
+                # Adiciona à lista apenas se for nova ou se criou match novo
+                if is_new or not match_existente:
+                    todas_licitacoes.append({
+                        "id": tender.id,
+                        "titulo": tender.title,
+                        "link": tender.link,
+                        "objeto": tender.objeto,
+                        "orgao": tender.orgao,
+                        "modalidade": tender.modalidade,
+                        "categoria": tender.categoria
+                    })
 
         return {
             "message": f"{len(todas_licitacoes)} novas licitações encontradas",
@@ -154,8 +200,18 @@ def get_recomendadas(
     """
     Retorna as melhores licitações baseadas em scoring.
     Scoring considera: número de matches, data recente, valor estimado.
+    IMPORTANT: Only returns tenders that have matches for the current user.
     """
+    # SECURITY: Check if user has any matches first
+    user_matches_count = db.query(func.count(Match.id)).filter(Match.user_id == current_user.id).scalar() or 0
+    
+    if user_matches_count == 0:
+        # User has no matches yet - return empty list
+        # They need to add keywords and run the scraper first
+        return {"propostas": [], "total": 0, "message": "No matches found. Add keywords and run the scraper to find tenders."}
+    
     # Busca licitações que têm matches para o usuário
+    # SECURITY: Only get tenders that have matches for this specific user
     subquery = (
         db.query(Match.tender_id, func.count(Match.id).label("matches_count"))
         .filter(Match.user_id == current_user.id)
@@ -163,12 +219,13 @@ def get_recomendadas(
         .subquery()
     )
     
+    # SECURITY FIX: Use inner join to ensure only tenders with matches are returned
     query = (
         db.query(
             Tender,
             func.coalesce(subquery.c.matches_count, 0).label("matches_count")
         )
-        .outerjoin(subquery, Tender.id == subquery.c.tender_id)
+        .join(subquery, Tender.id == subquery.c.tender_id)  # Inner join - only tenders with matches
         .filter(
             # Exclui licitações ignoradas pelo usuário
             ~db.query(UserTenderAction)
@@ -181,7 +238,7 @@ def get_recomendadas(
             ).exists()
         )
         .order_by(
-            desc("matches_count"),  # Mais matches primeiro
+            desc(subquery.c.matches_count),  # Mais matches primeiro
             desc(Tender.date_posted),  # Mais recentes primeiro
             desc(Tender.valor_estimado_numerico)  # Maior valor primeiro
         )
@@ -193,8 +250,8 @@ def get_recomendadas(
         results.append({
             "id": tender.id,
             "titulo": tender.title,
-            "link": tender.link,
-            "objeto": tender.objeto,
+            "link": tender.link,  # Link do edital
+            "objeto": tender.objeto,  # Descrição/objeto do edital
             "orgao": tender.orgao,
             "modalidade": tender.modalidade,
             "valor_estimado": tender.valor_estimado,
@@ -206,7 +263,77 @@ def get_recomendadas(
             "matches_count": matches_count
         })
     
-    return results
+    return {"propostas": results, "total": len(results)}
+
+@router.post("/create-matches-from-existing")
+def create_matches_from_existing_tenders(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Creates matches for existing tenders that match user keywords.
+    This is useful when a new user wants to see tenders that were already in the database.
+    """
+    # Get user keywords
+    user_keywords = (
+        db.query(Keyword)
+        .join(UserKeyword)
+        .filter(UserKeyword.user_id == current_user.id)
+        .all()
+    )
+    
+    if not user_keywords:
+        return {
+            "message": "No keywords found. Add keywords first.",
+            "matches_created": 0
+        }
+    
+    matches_created = 0
+    
+    # For each keyword, find existing tenders that match
+    for keyword_obj in user_keywords:
+        keyword = keyword_obj.keyword.lower()
+        
+        # Search for tenders that contain the keyword in title or objeto
+        matching_tenders = (
+            db.query(Tender)
+            .filter(
+                or_(
+                    Tender.title.ilike(f"%{keyword}%"),
+                    Tender.objeto.ilike(f"%{keyword}%")
+                )
+            )
+            .all()
+        )
+        
+        for tender in matching_tenders:
+            # Check if match already exists
+            existing_match = (
+                db.query(Match)
+                .filter(
+                    Match.tender_id == tender.id,
+                    Match.user_id == current_user.id,
+                    Match.keyword == keyword_obj.keyword
+                )
+                .first()
+            )
+            
+            if not existing_match:
+                match = Match(
+                    tender_id=tender.id,
+                    user_id=current_user.id,
+                    keyword=keyword_obj.keyword,
+                    notified=False
+                )
+                db.add(match)
+                matches_created += 1
+    
+    db.commit()
+    
+    return {
+        "message": f"Created {matches_created} matches from existing tenders",
+        "matches_created": matches_created
+    }
 
 @router.get("/filtradas")
 def buscar_filtradas(

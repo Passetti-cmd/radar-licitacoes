@@ -18,12 +18,12 @@ def get_db():
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 def register_user(user_data: UserCreate, db: Session = Depends(get_db)):
-    """Registra um novo usuário"""
+    """Register a new user"""
     existing_user = db.query(User).filter(User.email == user_data.email).first()
     if existing_user:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Email já está cadastrado"
+            detail="Email already registered"
         )
 
     hashed_pass = get_password_hash(user_data.password)
@@ -36,7 +36,7 @@ def register_user(user_data: UserCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(new_user)
 
-    return {"message": "Usuário registrado com sucesso"}
+    return {"message": "User registered successfully"}
 
 @router.post("/login")
 def login_user(
@@ -44,23 +44,49 @@ def login_user(
     db: Session = Depends(get_db)
 ):
     """
-    Autentica um usuário e retorna um token JWT.
+    Authenticate a user and return a JWT token.
     
-    Recebe:
-    - username: email do usuário
-    - password: senha
+    Receives:
+    - username: user email
+    - password: user password
     
-    Retorna:
-    - access_token: token JWT
+    Returns:
+    - access_token: JWT token
     - token_type: "bearer"
     """
+    import logging
+    logger = logging.getLogger(__name__)
+    
     user = db.query(User).filter(User.email == form_data.username).first()
-    if not user or not verify_password(form_data.password, user.password_hash):
+    
+    if not user:
+        logger.warning(f"Login attempt with non-existent email: {form_data.username}")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Credenciais inválidas",
+            detail="Invalid email or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    
+    # Verify password - consult database normally
+    try:
+        password_valid = verify_password(form_data.password, user.password_hash)
+    except Exception as e:
+        # If password verification fails due to bcrypt error
+        logger.error(f"Password verification error for user {form_data.username}: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    
+    if not password_valid:
+        logger.warning(f"Invalid password for user: {form_data.username}")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
     token = create_access_token({"sub": str(user.id)})
+    logger.info(f"Successful login for user: {form_data.username}")
     return {"access_token": token, "token_type": "bearer"}

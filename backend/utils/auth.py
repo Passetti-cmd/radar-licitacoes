@@ -4,10 +4,20 @@ from passlib.context import CryptContext
 from jose import jwt
 
 # JWT Configuration
-JWT_SECRET = os.getenv("JWT_SECRET", "secret-key-change-in-production")
+# IMPORTANT: Set JWT_SECRET in .env file for production!
+# Never commit the actual secret key to version control
+JWT_SECRET = os.getenv("JWT_SECRET", "dev-secret-key-change-in-production")
+if JWT_SECRET == "dev-secret-key-change-in-production":
+    import warnings
+    warnings.warn(
+        "⚠️  WARNING: Using default JWT_SECRET. This is UNSAFE for production! "
+        "Set JWT_SECRET in your .env file.",
+        UserWarning
+    )
 ALGORITHM = "HS256"
 
 # Password hashing context
+# Using bcrypt - passlib handles version compatibility automatically
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 def get_password_hash(password: str) -> str:
